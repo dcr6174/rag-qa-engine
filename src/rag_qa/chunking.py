@@ -257,7 +257,11 @@ def split_markdown(
             nonlocal current, current_len
             if not current:
                 return
-            chunk_text = "\n\n".join(b.text for b in current)
+            # Slice the original document rather than re-joining blocks: pieces
+            # of a split paragraph (and overlap seeds) are separated by a single
+            # space or newline in the source, so a "\n\n" join would drift from
+            # text[start:end] and break citation offsets.
+            chunk_text = text[current[0].start : current[-1].end]
             chunks.append(
                 Chunk(
                     text=chunk_text,

@@ -16,8 +16,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from . import playground
 from .evaluate import evaluate, generate_qa_pairs, load_qa_pairs, sweep
 from .pipeline import RAGPipeline
+from .playground import CompareRequest, ComponentUnavailable, PlaygroundConfig
 
 app = FastAPI(title="rag-qa-engine", version="0.3.1")
 
@@ -27,10 +29,16 @@ app = FastAPI(title="rag-qa-engine", version="0.3.1")
 # share one index and one conversation history.
 pipeline = RAGPipeline()
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+# From a source checkout or editable install this is the repo root. A regular
+# `pip install .` (as in the Dockerfile) puts the package in site-packages,
+# where sample_data/ and eval/ do not exist; fall back to the working
+# directory (WORKDIR /app in the image) in that case.
+_CHECKOUT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = _CHECKOUT_ROOT if (_CHECKOUT_ROOT / "sample_data").is_dir() else Path.cwd().resolve()
 DEFAULT_DOCS = PROJECT_ROOT / "sample_data"
 DEFAULT_QA = PROJECT_ROOT / "eval" / "qa_pairs.jsonl"
 INDEX_HTML = Path(__file__).with_name("static") / "index.html"
+PLAYGROUND_HTML = Path(__file__).with_name("static") / "playground.html"
 
 # Short in-process conversation history for follow-up query rewriting.
 _history: list[dict] = []
@@ -141,6 +149,11 @@ def _answer_payload(result) -> dict:
 @app.get("/", include_in_schema=False)
 def home() -> FileResponse:
     return FileResponse(INDEX_HTML)
+
+
+@app.get("/playground", include_in_schema=False)
+def playground_page() -> FileResponse:
+    return FileResponse(PLAYGROUND_HTML)
 
 
 @app.get("/health")
@@ -312,3 +325,52 @@ def store_load(request: StoreRequest) -> dict:
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=f"no store found at {directory}") from exc
     return {"loaded": str(directory), "indexed_chunks": len(pipeline.store)}
+
+
+# ---- evaluation playground ------------------------------------------------
+# These run on the bundled sample_data corpus and eval/qa_pairs.jsonl with a
+# private pipeline per config, so they never touch the user's index above.
+
+
+def _require_eval_set() -> None:
+    if not (DEFAULT_DOCS.is_dir() and DEFAULT_QA.is_file()):
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                f"bundled eval set not found under {PROJECT_ROOT} "
+                "(expected sample_data/ and eval/qa_pairs.jsonl)"
+            ),
+        )
+
+
+@app.get("/api/configs")
+def playground_configs() -> dict:
+    """Available knobs, defaults, component availability, and the eval set."""
+    _require_eval_set()
+    return {
+        "defaults": PlaygroundConfig().model_dump(),
+        "knobs": playground.knobs(),
+        "availability": playground.availability(),
+        "metrics": playground.METRICS,
+        "eval_set": playground.eval_set_summary(DEFAULT_DOCS, DEFAULT_QA),
+    }
+
+
+@app.post("/api/eval/run")
+def playground_run(config: PlaygroundConfig) -> dict:
+    """Run the eval harness on the bundled eval set under one config (cached per config)."""
+    _require_eval_set()
+    try:
+        return playground.run_config(config, DEFAULT_DOCS, DEFAULT_QA)
+    except ComponentUnavailable as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/compare")
+def playground_compare(request: CompareRequest) -> dict:
+    """Run two configs and diff them: metric deltas plus questions B fixed or broke."""
+    _require_eval_set()
+    try:
+        return playground.compare(request.a, request.b, DEFAULT_DOCS, DEFAULT_QA)
+    except ComponentUnavailable as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

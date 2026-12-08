@@ -3,6 +3,39 @@
 All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- Evaluation playground at `/playground`: two config panels (A/B), a metric
+  table with B − A deltas (arrow, sign, and better/worse label, not just
+  colour), and a per-question table filterable by fixed / broke / both wrong /
+  both right. Expanding a row shows A's and B's answers, citations, and
+  retrieved chunks. Linked from the main page.
+- Playground API: `GET /api/configs`, `POST /api/eval/run`, `POST /api/compare`.
+  These run the existing `evaluate()` harness on the bundled eval set with a
+  private pipeline per config, cache results in memory per config hash, and
+  report which embedders/rerankers are unavailable offline.
+- Retriever knobs: `HybridRetriever`/`RAGPipeline` accept `mode`
+  (`hybrid` | `bm25` | `dense`), `rrf_k`, and a default `rerank` flag. The
+  defaults are unchanged.
+- `evaluate()` now reports abstention accuracy and mean/p95 per-question
+  latency, adds `expected_sources`/`latency_ms` to per-question details, and
+  can include each question's retrieved passages and citations
+  (`include_evidence=True`).
+- 29 new tests (99 total).
+
+### Fixed
+- Chunking: chunk text was rebuilt by joining blocks with blank lines, but
+  the pieces of a split long paragraph (and overlap seeds) are separated by a
+  single space or newline in the source. At some chunk sizes (e.g. 250 or
+  300) the chunk text therefore drifted from `document[start:end]`, and
+  answering raised a citation-offset assertion. Chunk text is now sliced from
+  the original document. Output at the default 600/100 is unchanged.
+- With a regular (non-editable) install, as in the Dockerfile, the project
+  root resolved into site-packages, so the default `/ingest` path and the
+  bundled eval set were not found. It now falls back to the working directory
+  (`/app` in the image).
+
 ## [0.3.1] - 2026-09-19
 
 ### Added
