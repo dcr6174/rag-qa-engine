@@ -4,152 +4,260 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Ask questions and get cited answers from your own documents.">
+  <meta name="color-scheme" content="light dark">
   <title>Grounded - Document Q&A</title>
   <style>
-    :root { color-scheme: light; --ink:#17211b; --muted:#667069; --line:#dfe5df; --paper:#fbfcf9; --card:#fff; --green:#276749; --green-soft:#eaf4ed; --amber:#9a6a1a; --amber-soft:#faf3e3; --shadow:0 18px 50px rgba(34,55,42,.08); }
+    :root {
+      color-scheme: light dark;
+      --ink:#17211b; --muted:#5f6a63; --faint:#87918a; --line:#e2e8e2; --line-strong:#cfd8d0;
+      --paper:#f7f9f6; --card:#ffffff; --field:#fbfcfa; --sunk:#f0f4ef;
+      --green:#276749; --green-hover:#1f563c; --green-soft:#e8f3eb; --green-strong:#cfe6d6; --on-green:#ffffff; --mark:#cfe6d4;
+      --amber:#8a5d12; --amber-soft:#faf2e1; --amber-line:#ecd9b0;
+      --red:#a13f39; --red-soft:#f8e9e7; --grey-soft:#eef1ee;
+      --a:#3b5b8c; --a-soft:#e8eef7; --b:#7a4a8c; --b-soft:#f2eaf5;
+      --radius:14px; --radius-sm:10px;
+      --shadow:0 1px 2px rgba(23,33,27,.04), 0 4px 16px -6px rgba(23,33,27,.08);
+      --ring:0 0 0 3px rgba(39,103,73,.25);
+      --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235f6a63' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      --font:"Inter","InterVariable",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ink:#e9eee9; --muted:#a3ada6; --faint:#7d8780; --line:#28302b; --line-strong:#38423c;
+        --paper:#111513; --card:#181d1a; --field:#141916; --sunk:#141916;
+        --green:#74c795; --green-hover:#8ad4a7; --green-soft:#19281f; --green-strong:#22402f; --on-green:#0f1a13; --mark:#24452f;
+        --amber:#e2b763; --amber-soft:#2a2316; --amber-line:#4a3d22;
+        --red:#ee8f86; --red-soft:#311b19; --grey-soft:#1e2420;
+        --a:#9db6de; --a-soft:#1c2534; --b:#cfa3e0; --b-soft:#2a1f30;
+        --shadow:0 1px 2px rgba(0,0,0,.3), 0 4px 16px -6px rgba(0,0,0,.45);
+        --ring:0 0 0 3px rgba(116,199,149,.3);
+        --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a3ada6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      }
+    }
     * { box-sizing:border-box; }
-    body { margin:0; min-height:100vh; background:radial-gradient(circle at 15% 0%,#edf5eb 0,transparent 32rem),var(--paper); color:var(--ink); font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-    button,input { font:inherit; }
-    .shell { width:min(920px,calc(100% - 32px)); margin:0 auto; padding:72px 0 88px; }
-    header { max-width:700px; margin-bottom:40px; }
-    .eyebrow { display:flex; align-items:center; gap:9px; margin:0 0 14px; color:var(--green); font-size:.78rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
-    .spark { width:9px; height:9px; border-radius:50%; background:#47a36b; box-shadow:0 0 0 5px rgba(71,163,107,.12); }
-    h1 { margin:0; max-width:680px; font-family:Georgia,"Times New Roman",serif; font-size:clamp(2.8rem,7vw,5rem); font-weight:500; line-height:.98; letter-spacing:-.045em; }
-    .intro { max-width:580px; margin:22px 0 0; color:var(--muted); font-size:1.06rem; }
-    .panel { background:rgba(255,255,255,.86); border:1px solid rgba(218,226,219,.9); border-radius:24px; box-shadow:var(--shadow); overflow:hidden; backdrop-filter:blur(12px); }
-    .step { padding:28px; }
-    .step + .step { border-top:1px solid var(--line); }
-    .step-title { display:flex; align-items:center; gap:12px; margin:0 0 18px; font-size:.92rem; font-weight:740; }
-    .number { display:grid; width:28px; height:28px; place-items:center; border-radius:9px; background:var(--green-soft); color:var(--green); font-size:.78rem; }
-    .drop { display:block; padding:30px 22px; border:1.5px dashed #b8c6ba; border-radius:16px; background:#fcfdfb; text-align:center; cursor:pointer; transition:.2s ease; }
-    .drop:hover,.drop.drag { border-color:#57906a; background:#f3f8f2; transform:translateY(-1px); }
-    .drop strong { display:block; margin-bottom:5px; font-size:1rem; }
-    .drop span { color:var(--muted); font-size:.88rem; }
-    #files { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
-    .file { padding:7px 10px; border-radius:9px; background:var(--green-soft); color:#315c42; font-size:.82rem; }
-    .ask-row { display:flex; gap:10px; }
-    input[type=text] { min-width:0; flex:1; padding:15px 17px; border:1px solid #cfd8d0; border-radius:13px; background:#fff; color:var(--ink); outline:none; transition:.2s; }
-    input[type=text]:focus { border-color:#57906a; box-shadow:0 0 0 4px rgba(87,144,106,.12); }
-    button { padding:14px 22px; border:0; border-radius:13px; background:var(--ink); color:white; font-weight:700; cursor:pointer; transition:.2s; }
-    button:hover { background:#2b3d31; transform:translateY(-1px); }
-    button:disabled { opacity:.52; cursor:not-allowed; transform:none; }
-    button.ghost { background:var(--green-soft); color:var(--green); }
-    button.ghost:hover { background:#dcecdf; }
-    .status { min-height:24px; margin:12px 0 0; color:var(--muted); font-size:.87rem; }
-    .status.error { color:#a13f39; }
-    #result[hidden],#evalResult[hidden] { display:none; }
-    .rewritten { margin:0 0 10px; color:var(--muted); font-size:.82rem; font-style:italic; }
-    .answer { margin:0; font-family:Georgia,"Times New Roman",serif; font-size:1.3rem; line-height:1.75; }
-    .sentence { border-radius:6px; padding:1px 3px; margin:0 -3px; cursor:pointer; transition:background .15s; }
-    .sentence:hover { background:var(--green-soft); }
-    .sentence.active { background:#dcecdf; }
-    .sentence.unsupported { background:var(--amber-soft); box-shadow:inset 0 -2px 0 #e2b45c; }
-    .cite-ref { font:700 .68rem/1 Inter,sans-serif; color:var(--green); vertical-align:super; padding-left:2px; }
-    .unsupported-note { display:flex; gap:9px; align-items:flex-start; margin:14px 0 0; padding:12px 14px; border:1px solid #ecdcb8; border-radius:12px; background:var(--amber-soft); color:var(--amber); font-size:.85rem; }
-    .abstain { padding:18px; border:1px solid #ecdcb8; border-radius:16px; background:var(--amber-soft); }
-    .abstain strong { display:block; margin-bottom:6px; color:var(--amber); font-size:1.02rem; }
-    .abstain p { margin:0; color:#7d6435; font-size:.9rem; }
-    .sources-head { display:flex; align-items:center; justify-content:space-between; margin:28px 0 12px; }
-    .sources-head h2 { margin:0; font-size:.84rem; letter-spacing:.1em; text-transform:uppercase; }
-    .sources-head span { color:var(--muted); font-size:.8rem; }
-    .sources { display:grid; gap:10px; }
-    .source { padding:16px; border:1px solid var(--line); border-radius:14px; background:#fcfdfb; transition:border-color .15s, box-shadow .15s; }
-    .source.active { border-color:#57906a; box-shadow:0 0 0 4px rgba(87,144,106,.12); }
-    .source-top { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
-    .rank { display:grid; flex:none; width:24px; height:24px; place-items:center; border-radius:8px; background:var(--green-soft); color:var(--green); font-size:.74rem; font-weight:800; }
-    .source-name { overflow:hidden; min-width:0; font-weight:730; text-overflow:ellipsis; white-space:nowrap; }
-    .page { flex:none; color:var(--muted); font-size:.78rem; }
-    .band { flex:none; margin-left:auto; padding:4px 10px; border-radius:99px; font-size:.72rem; font-weight:750; letter-spacing:.04em; }
+    html { -webkit-text-size-adjust:100%; }
+    body { margin:0; min-height:100vh; background:var(--paper); color:var(--ink); font:15px/1.55 var(--font); -webkit-font-smoothing:antialiased; }
+    button,input,select { font:inherit; color:inherit; }
+    a { color:var(--green); text-underline-offset:2px; }
+    .ico { width:16px; height:16px; flex:none; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 0; }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:650; font-size:15px; letter-spacing:-.01em; color:var(--ink); text-decoration:none; }
+    .mark { width:30px; height:30px; border-radius:9px; background:var(--green); color:var(--on-green); display:grid; place-items:center; }
+    .mark .ico { width:17px; height:17px; stroke-width:2.1; }
+    .nav { display:flex; gap:2px; padding:3px; background:var(--sunk); border:1px solid var(--line); border-radius:var(--radius-sm); }
+    .nav a { display:inline-flex; align-items:center; min-height:34px; padding:0 14px; border-radius:7px; color:var(--muted); font-size:14px; font-weight:550; text-decoration:none; transition:background .15s ease-out,color .15s ease-out; }
+    .nav a:hover { color:var(--ink); }
+    .nav a[aria-current=page] { background:var(--card); color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px var(--line); }
+    .hero { padding:40px 0 28px; }
+    .hero h1 { margin:0 0 12px; font-size:40px; line-height:1.1; letter-spacing:-.025em; font-weight:700; max-width:22ch; text-wrap:balance; }
+    .hero p { margin:0; color:var(--muted); font-size:17px; max-width:60ch; text-wrap:pretty; }
+    .hero .private { display:inline-flex; align-items:center; gap:6px; margin-top:14px; color:var(--muted); font-size:13.5px; }
+    .private .ico { color:var(--green); width:15px; height:15px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:20px; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 18px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--card); color:var(--ink); font-size:14.5px; font-weight:600; cursor:pointer; white-space:nowrap; text-decoration:none; transition:background .15s ease-out,border-color .15s ease-out,transform .15s ease-out,color .15s ease-out; }
+    .btn:hover { background:var(--sunk); border-color:var(--faint); }
+    .btn:active { transform:translateY(1px); }
+    .btn.primary { background:var(--green); border-color:var(--green); color:var(--on-green); padding:0 22px; box-shadow:0 1px 2px rgba(0,0,0,.12); }
+    .btn.primary:hover { background:var(--green-hover); border-color:var(--green-hover); }
+    .btn.ghost { background:transparent; border-color:transparent; color:var(--muted); }
+    .btn.ghost:hover { background:var(--sunk); color:var(--ink); }
+    .btn:disabled { opacity:.55; cursor:not-allowed; transform:none; }
+    .btn.busy::before { content:""; width:14px; height:14px; border-radius:50%; border:2px solid currentColor; border-right-color:transparent; animation:spin .7s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    :is(.btn,.nav a,.brand,summary,a,button):focus-visible { outline:none; box-shadow:var(--ring); border-radius:var(--radius-sm); }
+    input[type=text],input[type=number],select { min-height:44px; padding:0 14px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--field); color:var(--ink); transition:border-color .15s ease-out,box-shadow .15s ease-out; }
+    input::placeholder { color:var(--faint); }
+    input[type=text]:hover,input[type=number]:hover,select:hover { border-color:var(--faint); }
+    input[type=text]:focus,input[type=number]:focus,select:focus { outline:none; border-color:var(--green); box-shadow:var(--ring); }
+    select { appearance:none; -webkit-appearance:none; padding-right:36px; background-image:var(--chev); background-repeat:no-repeat; background-position:right 12px center; cursor:pointer; }
+    select:disabled,input:disabled { opacity:.5; cursor:not-allowed; }
+    .status { min-height:22px; margin:10px 0 0; color:var(--muted); font-size:14px; }
+    .status.error { color:var(--red); }
+    .status.error::before { content:"! "; font-weight:700; }
+    .band { flex:none; display:inline-flex; align-items:center; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:600; white-space:nowrap; }
     .band.high { background:var(--green-soft); color:var(--green); }
     .band.medium { background:var(--amber-soft); color:var(--amber); }
-    .band.low { background:#f0f1ef; color:var(--muted); }
-    .crumb { margin:0 0 6px; color:var(--muted); font-size:.76rem; }
-    .source p { margin:0; color:#556058; font-size:.88rem; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; }
-    .source mark { padding:1px 2px; border-radius:4px; background:#cfe6d4; color:inherit; }
-    details.trace { margin-top:22px; border:1px solid var(--line); border-radius:14px; background:#fcfdfb; }
-    details.trace summary { padding:13px 16px; font-size:.84rem; font-weight:730; cursor:pointer; user-select:none; }
-    .trace-wrap { overflow-x:auto; padding:0 16px 14px; }
-    table { width:100%; border-collapse:collapse; font-size:.8rem; }
-    th,td { padding:7px 10px; text-align:left; border-top:1px solid var(--line); white-space:nowrap; }
-    th { color:var(--muted); font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; }
-    td.num { text-align:right; font-variant-numeric:tabular-nums; }
-    .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin-top:6px; }
-    .metric { padding:14px; border:1px solid var(--line); border-radius:12px; background:#fcfdfb; }
-    .metric b { display:block; font-size:1.25rem; }
-    .metric span { color:var(--muted); font-size:.72rem; letter-spacing:.05em; text-transform:uppercase; }
+    .band.low { background:var(--grey-soft); color:var(--muted); }
+    .rank { display:inline-grid; flex:none; min-width:26px; height:24px; padding:0 4px; place-items:center; border-radius:7px; background:var(--green-soft); color:var(--green); font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
+    .sentence.unsupported { background:var(--amber-soft); box-shadow:inset 0 -2px 0 var(--amber); }
+    .cite-ref { font-size:.7em; font-weight:700; line-height:1; color:var(--green); vertical-align:super; padding-left:2px; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th,td { padding:10px 12px; text-align:left; border-top:1px solid var(--line); }
+    th { color:var(--muted); font-size:12.5px; font-weight:600; border-top:0; white-space:nowrap; }
+    td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    details > summary { list-style:none; cursor:pointer; user-select:none; display:flex; align-items:center; gap:8px; }
+    details > summary::-webkit-details-marker { display:none; }
+    details > summary::before { content:""; width:16px; height:16px; flex:none; background:var(--chev); transform:rotate(-90deg); transition:transform .18s ease-out; }
+    details[open] > summary::before { transform:none; }
+    footer { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px 14px; margin-top:32px; color:var(--muted); font-size:13px; text-align:center; }
+    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+    @media (max-width:640px) {
+      .hero { padding:20px 0 22px; }
+      .hero h1 { font-size:30px; }
+      .hero p { font-size:15.5px; }
+      .brand span.name-long { display:none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *,*::before,*::after { transition-duration:.01ms !important; animation-duration:.01ms !important; scroll-behavior:auto !important; }
+    }
+    code { font-size:.92em; background:var(--sunk); border:1px solid var(--line); border-radius:6px; padding:0 5px; }
+    .shell { width:min(880px,calc(100% - 48px)); margin:0 auto; padding:0 0 72px; }
+    .step { padding:24px 28px; }
+    .step + .step { border-top:1px solid var(--line); }
+    .step-title { display:flex; align-items:center; gap:10px; margin:0 0 14px; font-size:15px; font-weight:600; }
+    .number { display:grid; width:24px; height:24px; place-items:center; border-radius:7px; background:var(--green-soft); color:var(--green); font-size:12.5px; font-weight:700; }
+    .drop { display:flex; align-items:center; gap:14px; padding:18px 20px; border:1.5px dashed var(--line-strong); border-radius:var(--radius-sm); background:var(--field); cursor:pointer; transition:border-color .15s ease-out,background .15s ease-out; }
+    .drop:hover,.drop.drag { border-color:var(--green); background:var(--green-soft); }
+    .drop:focus-within { border-color:var(--green); box-shadow:var(--ring); }
+    .drop-ico { display:grid; place-items:center; width:40px; height:40px; flex:none; border-radius:10px; background:var(--green-soft); color:var(--green); }
+    .drop-ico .ico { width:20px; height:20px; }
+    .drop strong { display:block; font-size:15px; font-weight:600; }
+    .drop span.sub { color:var(--muted); font-size:13.5px; }
+    #files { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+    #files:empty { display:none; }
+    .file { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:8px; background:var(--green-soft); color:var(--green); font-size:13px; font-weight:500; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ask-row { display:flex; gap:10px; }
+    .ask-row input { flex:1; min-width:0; min-height:48px; font-size:16px; }
+    .ask-row .btn { min-height:48px; min-width:96px; }
+    #result[hidden],#evalResult[hidden] { display:none; }
+    .result { padding:28px; }
+    .result-label { margin:0 0 10px; color:var(--muted); font-size:13px; font-weight:600; }
+    .rewritten { margin:0 0 10px; color:var(--muted); font-size:13.5px; font-style:italic; }
+    .answer { margin:0; font-size:19px; line-height:1.7; letter-spacing:-.005em; max-width:68ch; }
+    .sentence { border-radius:5px; padding:1px 3px; margin:0 -3px; cursor:pointer; transition:background .15s ease-out; }
+    .sentence:hover { background:var(--green-soft); }
+    .sentence.active { background:var(--green-strong); }
+    .sentence:focus-visible { outline:none; box-shadow:var(--ring); }
+    .unsupported-note { display:flex; gap:10px; align-items:flex-start; margin:16px 0 0; padding:12px 14px; border:1px solid var(--amber-line); border-radius:var(--radius-sm); background:var(--amber-soft); color:var(--amber); font-size:14px; }
+    .abstain { display:flex; gap:14px; padding:18px 20px; border:1px solid var(--amber-line); border-radius:var(--radius-sm); background:var(--amber-soft); }
+    .abstain .ico { width:22px; height:22px; color:var(--amber); margin-top:1px; }
+    .abstain strong { display:block; margin-bottom:4px; color:var(--amber); font-size:17px; font-weight:650; }
+    .abstain p { margin:0; color:var(--ink); opacity:.8; font-size:14.5px; }
+    .sources-head { display:flex; align-items:baseline; justify-content:space-between; margin:28px 0 12px; padding-top:20px; border-top:1px solid var(--line); }
+    .sources-head h2 { margin:0; font-size:15px; font-weight:600; }
+    .sources-head span { color:var(--muted); font-size:13px; }
+    .sources { display:grid; gap:8px; }
+    .source { padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--field); transition:border-color .2s ease-out,box-shadow .2s ease-out; }
+    .source.active { border-color:var(--green); box-shadow:var(--ring); }
+    .source-top { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+    .source-name { overflow:hidden; min-width:0; font-weight:600; font-size:14.5px; text-overflow:ellipsis; white-space:nowrap; }
+    .page { flex:none; color:var(--muted); font-size:13px; }
+    .source-top .band { margin-left:auto; }
+    .crumb { margin:0 0 4px; color:var(--faint); font-size:12.5px; }
+    .source p { margin:0; color:var(--muted); font-size:14px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; }
+    .source mark { padding:1px 2px; border-radius:4px; background:var(--mark); color:var(--ink); }
+    details.trace { margin-top:16px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--field); }
+    details.trace summary { padding:12px 14px; font-size:14px; font-weight:600; border-radius:var(--radius-sm); }
+    .trace-wrap { overflow-x:auto; padding:0 14px 12px; }
+    .trace-wrap table { font-size:13px; }
+    .trace-wrap th,.trace-wrap td { white-space:nowrap; padding:8px 10px; }
+    details.eval { padding:0; }
+    details.eval > summary { padding:20px 28px; font-size:15px; font-weight:600; border-radius:var(--radius); }
+    details.eval > summary .hint { margin-left:auto; color:var(--muted); font-weight:400; font-size:13.5px; }
+    .eval-body { padding:0 28px 24px; }
+    .eval-body > p.lede { margin:0 0 14px; color:var(--muted); font-size:14px; }
     .eval-actions { display:flex; flex-wrap:wrap; gap:10px; }
-    .status a,footer a { color:var(--green); font-weight:700; }
-    footer { margin-top:20px; text-align:center; color:#899089; font-size:.78rem; }
-    @media (max-width:640px) { .shell{padding-top:46px}.step{padding:22px}.ask-row{flex-direction:column}button{width:100%}.source-top{flex-wrap:wrap} }
+    .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; margin-top:12px; }
+    .metric { padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--field); }
+    .metric b { display:block; font-size:22px; font-weight:650; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+    .metric span { color:var(--muted); font-size:13px; }
+    @media (max-width:640px) {
+      .shell { width:calc(100% - 32px); }
+      .step,.result { padding:20px 18px; }
+      details.eval > summary { padding:18px; }
+      details.eval > summary .hint { display:none; }
+      .eval-body { padding:0 18px 20px; }
+      .eval-actions .btn { flex:1; }
+      .answer { font-size:17px; }
+      .source-top { flex-wrap:wrap; }
+      .ask-row .btn { min-width:80px; padding:0 16px; }
+    }
   </style>
 </head>
 <body>
-  <main class="shell">
-    <header>
-      <p class="eyebrow"><span class="spark"></span>Private, local document Q&amp;A</p>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol>
+    <symbol id="i-search-x" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="m8.5 8.5 5 5M13.5 8.5l-5 5"/></symbol>
+  </svg>
+  <div class="shell">
+    <div class="topbar">
+      <a class="brand" href="/"><span class="mark"><svg class="ico"><use href="#i-quote"/></svg></span>Grounded</a>
+      <nav class="nav" aria-label="Pages"><a href="/" aria-current="page">Ask</a><a href="/playground">Playground</a></nav>
+    </div>
+  <main>
+    <header class="hero">
       <h1>Answers that show their work.</h1>
-      <p class="intro">Add documents, ask a question, and see the exact span behind every sentence - or an honest "not in your documents". Your files stay on this computer.</p>
+      <p>Add documents and ask a question. Every sentence links to the exact passage behind it, or you get an honest "not in your documents".</p>
+      <p class="private"><svg class="ico"><use href="#i-lock"/></svg>Your files stay on this computer. No API key needed.</p>
     </header>
 
-    <section class="panel" aria-label="Document question answering">
+    <section class="card" aria-label="Document question answering">
       <div class="step">
         <h2 class="step-title"><span class="number">1</span>Add your documents</h2>
         <label class="drop" id="drop">
-          <strong>Drop files here, or choose files</strong>
-          <span>Markdown, plain text, or PDF · up to 20 files</span>
-          <input id="fileInput" type="file" accept=".md,.txt,.pdf,text/markdown,text/plain,application/pdf" multiple hidden>
+          <span class="drop-ico"><svg class="ico"><use href="#i-upload"/></svg></span>
+          <span><strong>Drop files here, or choose files</strong><span class="sub">Markdown, plain text or PDF · up to 20 files</span></span>
+          <input id="fileInput" class="sr-only" type="file" accept=".md,.txt,.pdf,text/markdown,text/plain,application/pdf" multiple>
         </label>
         <div id="files" aria-live="polite"></div>
-        <p id="uploadStatus" class="status" aria-live="polite"></p>
+        <p id="uploadStatus" class="status" aria-live="polite">New here? Try the files in the project's <code>sample_data</code> folder.</p>
       </div>
 
       <div class="step">
         <h2 class="step-title"><span class="number">2</span>Ask a question</h2>
         <form id="askForm" class="ask-row">
-          <input id="question" type="text" placeholder="What do the documents say about…?" maxlength="2000" autocomplete="off" aria-label="Question">
-          <button id="askButton" type="submit">Ask</button>
+          <input id="question" type="text" placeholder="Type your question…" maxlength="2000" autocomplete="off" aria-label="Question">
+          <button id="askButton" class="btn primary" type="submit">Ask</button>
         </form>
         <p id="askStatus" class="status" aria-live="polite">Add at least one document to begin.</p>
       </div>
+    </section>
 
-      <div class="step" id="result" hidden>
-        <p class="rewritten" id="rewritten" hidden></p>
-        <div id="abstainBox"></div>
-        <p id="answer" class="answer"></p>
-        <div id="unsupportedNote"></div>
-        <div class="sources-head"><h2>Sources</h2><span id="sourceCount"></span></div>
-        <div id="sources" class="sources"></div>
-        <details class="trace" id="traceBox">
-          <summary>Retrieval trace - how these passages won</summary>
-          <div class="trace-wrap"><table>
-            <thead><tr><th>Passage</th><th>Keyword rank</th><th>Dense rank</th><th>Fused rank</th><th>Final rank</th><th>Relevance</th></tr></thead>
-            <tbody id="traceRows"></tbody>
-          </table></div>
-        </details>
-      </div>
+    <section class="card result" id="result" hidden aria-live="polite">
+      <p class="result-label">Answer</p>
+      <p class="rewritten" id="rewritten" hidden></p>
+      <div id="abstainBox"></div>
+      <p id="answer" class="answer"></p>
+      <div id="unsupportedNote"></div>
+      <div class="sources-head"><h2>Sources</h2><span id="sourceCount"></span></div>
+      <div id="sources" class="sources"></div>
+      <details class="trace" id="traceBox">
+        <summary>Retrieval trace: how these passages won</summary>
+        <div class="trace-wrap"><table>
+          <thead><tr><th>Passage</th><th class="num">Keyword rank</th><th class="num">Dense rank</th><th class="num">Fused rank</th><th class="num">Final rank</th><th>Relevance</th></tr></thead>
+          <tbody id="traceRows"></tbody>
+        </table></div>
+      </details>
+    </section>
 
-      <div class="step">
-        <h2 class="step-title"><span class="number">3</span>Evaluate on your corpus</h2>
+    <details class="card eval" id="evalDisclosure">
+      <summary>Evaluate on your corpus<span class="hint">Optional</span></summary>
+      <div class="eval-body">
+        <p class="lede">Measure retrieval quality on your own documents, not a benchmark. To compare two configs side by side, open the <a href="/playground">evaluation playground</a>.</p>
         <div class="eval-actions">
-          <button class="ghost" id="evalButton" type="button">Generate questions &amp; evaluate</button>
-          <button class="ghost" id="sweepButton" type="button">Run config sweep</button>
+          <button class="btn" id="evalButton" type="button">Generate questions &amp; evaluate</button>
+          <button class="btn ghost" id="sweepButton" type="button">Run config sweep</button>
         </div>
-        <p id="evalStatus" class="status" aria-live="polite">Measure retrieval quality on your own documents, not a benchmark.</p>
-        <p class="status">Want to compare retrieval configs side by side? Open the <a href="/playground">evaluation playground</a>.</p>
+        <p id="evalStatus" class="status" aria-live="polite"></p>
         <div id="evalResult" hidden>
           <div class="metrics" id="metrics"></div>
           <details class="trace" id="sweepBox" hidden>
             <summary>Configuration leaderboard</summary>
             <div class="trace-wrap"><table>
-              <thead><tr><th>Chunk size</th><th>Overlap</th><th>k</th><th>hit@k</th><th>MRR</th><th>nDCG@k</th><th>Faithful</th></tr></thead>
+              <thead><tr><th class="num">Chunk size</th><th class="num">Overlap</th><th class="num">k</th><th class="num">hit@k</th><th class="num">MRR</th><th class="num">nDCG@k</th><th class="num">Faithful</th></tr></thead>
               <tbody id="sweepRows"></tbody>
             </table></div>
           </details>
         </div>
       </div>
-    </section>
-    <footer>Runs offline by default · Abstains instead of guessing · No API key needed · <a href="/playground">Playground</a></footer>
+    </details>
   </main>
+    <footer><span>Runs offline by default</span><span>Abstains instead of guessing</span><a href="/playground">Playground</a></footer>
+  </div>
 
   <script>
     const fileInput=document.querySelector('#fileInput'),drop=document.querySelector('#drop'),filesEl=document.querySelector('#files');
@@ -162,14 +270,16 @@
     const evalResult=document.querySelector('#evalResult'),metrics=document.querySelector('#metrics'),sweepBox=document.querySelector('#sweepBox'),sweepRows=document.querySelector('#sweepRows');
     let ready=false;
     const message=(el,text,error=false)=>{el.textContent=text;el.classList.toggle('error',error)};
-    async function api(path,options){const response=await fetch(path,options);const data=await response.json();if(!response.ok)throw new Error(data.detail||'Something went wrong.');return data}
+    async function api(path,options){let response;try{response=await fetch(path,options)}catch(_){throw new Error("Couldn't reach the app. Make sure the server is still running.")}const data=await response.json().catch(()=>({}));if(!response.ok){const d=data.detail;throw new Error(typeof d==='string'?d:Array.isArray(d)?d.map(x=>x.msg).join('; '):'Something went wrong. Please try again.')}return data}
+    const SMOOTH=matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
+    const busy=(btn,on)=>{btn.disabled=on;btn.classList.toggle('busy',on)};
     const BAND_LABEL={high:'high relevance',medium:'medium relevance',low:'low relevance'};
 
     async function addFiles(selected){
       const list=[...selected].slice(0,20); if(!list.length)return;
       const invalid=list.find(file=>!(/\.(md|txt|pdf)$/i.test(file.name))); if(invalid){message(uploadStatus,`${invalid.name}: choose a .md, .txt, or .pdf file.`,true);return}
       filesEl.innerHTML=''; list.forEach(file=>{const chip=document.createElement('span');chip.className='file';chip.textContent=file.name;filesEl.append(chip)});
-      message(uploadStatus,'Reading and indexing…'); askButton.disabled=true;
+      message(uploadStatus,`Reading and indexing ${list.length} ${list.length===1?'file':'files'}…`); askButton.disabled=true;
       try {
         const texts=list.filter(f=>!/\.pdf$/i.test(f.name)),pdfs=list.filter(f=>/\.pdf$/i.test(f.name));
         let chunks=0,names=[];
@@ -195,22 +305,25 @@
       } else rewritten.hidden=true;
       if(data.abstained){
         const box=document.createElement('div');box.className='abstain';
+        box.innerHTML='<svg class="ico" aria-hidden="true"><use href="#i-search-x"/></svg>';const wrap=document.createElement('div');
         const title=document.createElement('strong');title.textContent='Not in your documents';
-        const body=document.createElement('p');body.textContent='The best passages found are below the relevance floor, so no answer was composed. The closest passages are shown below so you can judge for yourself.';
-        box.append(title,body);abstainBox.append(box);answer.hidden=true;
+        const body=document.createElement('p');body.textContent='No passage was relevant enough to answer from, so nothing was made up. The closest passages are below so you can judge for yourself.';
+        wrap.append(title,body);box.append(wrap);abstainBox.append(box);answer.hidden=true;
       } else {
         answer.hidden=false;
         data.citations.forEach((citation,i)=>{
           const span=document.createElement('span');span.className='sentence'+(citation.entailed?'':' unsupported');
-          span.dataset.index=i;span.textContent=citation.sentence+' ';
+          span.dataset.index=i;span.tabIndex=0;span.setAttribute('role','button');span.textContent=citation.sentence+' ';
           const ref=document.createElement('sup');ref.className='cite-ref';ref.textContent=`${citation.final_rank}`;
           span.append(ref);span.title=citation.entailed?'Supported by the highlighted source span':'Not supported by any retrieved span - treat with care';
           span.addEventListener('click',()=>highlightCitation(citation,span));
+          span.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();highlightCitation(citation,span)}});
           answer.append(span,document.createTextNode(' '));
         });
         if(data.unsupported_sentences>0){
           const note=document.createElement('div');note.className='unsupported-note';
-          note.textContent=`${data.unsupported_sentences} ${data.unsupported_sentences===1?'sentence is':'sentences are'} not supported by any retrieved span. Unsupported sentences are shaded amber - verify them yourself.`;
+          note.innerHTML='<svg class="ico" aria-hidden="true" style="margin-top:2px"><use href="#i-alert"/></svg><span></span>';
+          note.lastChild.textContent=`${data.unsupported_sentences} ${data.unsupported_sentences===1?'sentence is':'sentences are'} not supported by any retrieved span. Unsupported sentences are shaded amber - verify them yourself.`;
           unsupportedNote.append(note);
         }
       }
@@ -221,7 +334,7 @@
       document.querySelectorAll('.source.active').forEach(el=>el.classList.remove('active'));
       span.classList.add('active');
       const card=document.querySelector(`.source[data-rank="${citation.final_rank}"]`);
-      if(card){card.classList.add('active');card.scrollIntoView({behavior:'smooth',block:'nearest'})}
+      if(card){card.classList.add('active');card.scrollIntoView({behavior:SMOOTH,block:'nearest'})}
     }
 
     function renderSources(data){
@@ -263,16 +376,16 @@
     askForm.addEventListener('submit',async event=>{
       event.preventDefault(); const text=question.value.trim();
       if(!ready){message(askStatus,'Add a document first.',true);return} if(!text){message(askStatus,'Type a question first.',true);question.focus();return}
-      askButton.disabled=true; message(askStatus,'Retrieving and verifying…'); result.hidden=true;
+      busy(askButton,true); message(askStatus,'Retrieving and verifying…'); result.hidden=true;
       try { const data=await api('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:text})});
         renderAnswer(data); renderSources(data); renderTrace(data);
-        result.hidden=false; message(askStatus,''); result.scrollIntoView({behavior:'smooth',block:'nearest'});
-      } catch(error){message(askStatus,error.message,true)} finally{askButton.disabled=false}
+        result.hidden=false; message(askStatus,''); result.scrollIntoView({behavior:SMOOTH,block:'nearest'});
+      } catch(error){message(askStatus,error.message,true)} finally{busy(askButton,false)}
     });
 
     evalButton.addEventListener('click',async()=>{
       if(!ready){message(evalStatus,'Add documents first.',true);return}
-      evalButton.disabled=true; message(evalStatus,'Generating questions from your corpus and measuring retrieval…');
+      busy(evalButton,true); message(evalStatus,'Generating questions from your corpus and measuring retrieval…');
       try { const data=await api('/evaluate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({generate:true,max_generated:12})});
         metrics.innerHTML='';
         const items=[['hit@k',data.hit_at_k],['MRR',data.mrr],['nDCG@k',data.ndcg_at_k],['faithfulness',data.faithfulness],['abstained',data.abstention_rate],['questions',data.questions]];
@@ -280,12 +393,12 @@
           const b=document.createElement('b');b.textContent=typeof value==='number'&&value<=1?`${Math.round(value*100)}%`:value;
           const span=document.createElement('span');span.textContent=label;card.append(b,span);metrics.append(card)});
         evalResult.hidden=false; sweepBox.hidden=true; message(evalStatus,`Evaluated on ${data.questions} questions generated from your documents.`);
-      } catch(error){message(evalStatus,error.message,true)} finally{evalButton.disabled=false}
+      } catch(error){message(evalStatus,error.message,true)} finally{busy(evalButton,false)}
     });
 
     sweepButton.addEventListener('click',async()=>{
       if(!ready){message(evalStatus,'Add documents first.',true);return}
-      sweepButton.disabled=true; message(evalStatus,'Re-indexing your corpus under several configurations…');
+      busy(sweepButton,true); message(evalStatus,'Re-indexing your corpus under several configurations…');
       try { const data=await api('/sweep',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({max_configs:6})});
         sweepRows.innerHTML='';
         data.leaderboard.forEach(row=>{const tr=document.createElement('tr');
@@ -293,7 +406,7 @@
             const td=document.createElement('td');td.className='num';td.textContent=i<3?value:value.toFixed(2);tr.append(td)});
           sweepRows.append(tr)});
         evalResult.hidden=false; sweepBox.hidden=false; message(evalStatus,`Ranked ${data.configs} configurations on ${data.questions} questions.`);
-      } catch(error){message(evalStatus,error.message,true)} finally{sweepButton.disabled=false}
+      } catch(error){message(evalStatus,error.message,true)} finally{busy(sweepButton,false)}
     });
   </script>
 </body>

@@ -23,6 +23,8 @@ The project runs **fully offline by default**. Its deterministic hashing embedde
 
 ![The abstention state and the retrieval trace](docs/rag-qa-engine-abstain.png)
 
+![On a phone: the start screen, a cited answer, and the playground](docs/rag-qa-engine-mobile.png)
+
 ## Why these choices
 
 **Hybrid retrieval, not dense-only.** Dense-only retrieval fails exactly where document QA gets used: error codes, version numbers, SKUs, acronyms, rare proper nouns. BM25 covers that; RRF fuses the two ranked lists in about sixty lines with no tuning.
