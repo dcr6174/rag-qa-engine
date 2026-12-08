@@ -12,6 +12,10 @@ through the pipeline and reports:
 * false-answer rate - on a no-answer subset, how often the system answers
                 anyway instead of abstaining. A system with 90% hit rate and
                 40% false-answer rate is worse than useless.
+* abstention accuracy - fraction of all questions where the answer/abstain
+                decision was right (answered when answerable, abstained when not)
+* latency     - wall-clock time per question (mean and p95), retrieval through
+                citations
 
 It also generates Q/A pairs from the user's own corpus (so they evaluate on
 their documents, not on BEIR) and sweeps retrieval configs into a leaderboard
@@ -24,6 +28,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -44,6 +49,9 @@ class EvalReport:
     abstention_rate: float = 0.0
     k: int = 4
     details: list[dict] = field(default_factory=list)
+    abstention_accuracy: float = 0.0
+    latency_ms_mean: float = 0.0
+    latency_ms_p95: float = 0.0
 
     def summary(self) -> str:
         recall = " ".join(f"recall@{k}={v:.2f}" for k, v in sorted(self.recall_at_k.items()))
@@ -64,12 +72,46 @@ def _dcg(gains: list[float]) -> float:
     return sum(g / math.log2(i + 2) for i, g in enumerate(gains))
 
 
-def evaluate(pipeline: RAGPipeline, qa_pairs: list[dict], k: int = 4, ks=DEFAULT_KS) -> EvalReport:
+def _p95(values: list[float]) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, math.ceil(0.95 * len(ordered)) - 1)]
+
+
+def _evidence(result) -> dict:
+    """Retrieved passages and citations for one answer (playground drill-down)."""
+    return {
+        "sources": [
+            {
+                "source": s.source,
+                "chunk_index": s.metadata.get("chunk_index"),
+                "rank": s.final_rank,
+                "band": s.band,
+                "breadcrumb": s.metadata.get("breadcrumb", ""),
+                "bm25_rank": s.bm25_rank,
+                "dense_rank": s.dense_rank,
+                "text": s.text,
+            }
+            for s in result.sources
+        ],
+        "citations": [c.to_dict() for c in result.citations],
+    }
+
+
+def evaluate(
+    pipeline: RAGPipeline,
+    qa_pairs: list[dict],
+    k: int = 4,
+    ks=DEFAULT_KS,
+    include_evidence: bool = False,
+) -> EvalReport:
     """Run the QA set through *pipeline* and compute all metrics.
 
     Pairs marked ``"unanswerable": true`` form the no-answer subset: the
     honest system abstains on them, and answering anyway counts toward the
-    false-answer rate.
+    false-answer rate. ``include_evidence`` adds each question's retrieved
+    passages and citations to ``details`` (used by the eval playground).
     """
     if not qa_pairs:
         raise ValueError("qa_pairs is empty")
@@ -80,11 +122,20 @@ def evaluate(pipeline: RAGPipeline, qa_pairs: list[dict], k: int = 4, ks=DEFAULT
     hits, mrrs, ndcgs, faiths = [], [], [], []
     recall_sums = {kk: 0.0 for kk in ks}
     abstained_count = 0
+    correct_decisions = 0
+    latencies: list[float] = []
     details: list[dict] = []
+
+    def timed_answer(question: str):
+        started = time.perf_counter()
+        result = pipeline.answer(question, k)
+        latencies.append((time.perf_counter() - started) * 1000.0)
+        return result
 
     for pair in answerable:
         expected = set(pair["expected_sources"])
-        result = pipeline.answer(pair["question"], k)
+        result = timed_answer(pair["question"])
+        correct_decisions += int(not result.abstained)
         abstained_count += int(result.abstained)
         ranked_sources = [s.source for s in result.sources]
 
@@ -108,34 +159,41 @@ def evaluate(pipeline: RAGPipeline, qa_pairs: list[dict], k: int = 4, ks=DEFAULT
             entailed = [c.entailed for c in result.citations]
             faith = sum(entailed) / len(entailed) if entailed else 0.0
             faiths.append(faith)
-        details.append(
-            {
-                "question": pair["question"],
-                "hit": bool(rank),
-                "rank": rank,
-                "abstained": result.abstained,
-                "faithfulness": round(faith, 3),
-                "answer": result.text,
-            }
-        )
+        detail = {
+            "question": pair["question"],
+            "expected_sources": sorted(expected),
+            "hit": bool(rank),
+            "rank": rank,
+            "abstained": result.abstained,
+            "faithfulness": round(faith, 3),
+            "answer": result.text,
+            "latency_ms": round(latencies[-1], 2),
+        }
+        if include_evidence:
+            detail.update(_evidence(result))
+        details.append(detail)
 
     n = len(answerable)
     false_answer_rate = None
     if unanswerable:
         false_answers = 0
         for pair in unanswerable:
-            result = pipeline.answer(pair["question"], k)
+            result = timed_answer(pair["question"])
             abstained_count += int(result.abstained)
+            correct_decisions += int(result.abstained)
             if not result.abstained:
                 false_answers += 1
-            details.append(
-                {
-                    "question": pair["question"],
-                    "unanswerable": True,
-                    "abstained": result.abstained,
-                    "false_answer": not result.abstained,
-                }
-            )
+            detail = {
+                "question": pair["question"],
+                "unanswerable": True,
+                "abstained": result.abstained,
+                "false_answer": not result.abstained,
+                "answer": result.text,
+                "latency_ms": round(latencies[-1], 2),
+            }
+            if include_evidence:
+                detail.update(_evidence(result))
+            details.append(detail)
         false_answer_rate = false_answers / len(unanswerable)
 
     total = len(qa_pairs)
@@ -150,6 +208,9 @@ def evaluate(pipeline: RAGPipeline, qa_pairs: list[dict], k: int = 4, ks=DEFAULT
         abstention_rate=abstained_count / total,
         k=k,
         details=details,
+        abstention_accuracy=correct_decisions / total,
+        latency_ms_mean=sum(latencies) / len(latencies),
+        latency_ms_p95=_p95(latencies),
     )
 
 

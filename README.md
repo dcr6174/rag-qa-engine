@@ -6,7 +6,7 @@ Local RAG with citations is the most-built project on GitHub. This one's center 
 
 The project runs **fully offline by default**. Its deterministic hashing embedder, BM25 index, lexical reranker, and extractive answer generator need no downloads, API keys, or network connection after installation.
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-276749) ![Tests](https://img.shields.io/badge/tests-70%20passing-276749) ![License](https://img.shields.io/badge/license-MIT-276749)
+![Python](https://img.shields.io/badge/Python-3.10%2B-276749) ![Tests](https://img.shields.io/badge/tests-99%20passing-276749) ![License](https://img.shields.io/badge/license-MIT-276749)
 [![CI](https://github.com/dcr6174/rag-qa-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/dcr6174/rag-qa-engine/actions/workflows/ci.yml)
 
 ![The answer screen: sentence-level citations, relevance bands, and highlighted source spans](docs/rag-qa-engine-ui.png)
@@ -19,6 +19,7 @@ The project runs **fully offline by default**. Its deterministic hashing embedde
 4. Answers only when the best passage clears a relevance floor - otherwise it **abstains** and shows you what it found.
 5. Links **every answer sentence** to a span in the original document and runs an **entailment check** before display. Unsupported sentences are flagged, not hidden.
 6. **Evaluates itself on your corpus**: generated QA pairs, recall@k, nDCG@k, MRR, faithfulness, false-answer rate, and a config-sweep leaderboard.
+7. **Compares retrieval configs side by side** in the [Playground](#playground): which metrics moved, and exactly which questions a change fixed or broke.
 
 ![The abstention state and the retrieval trace](docs/rag-qa-engine-abstain.png)
 
@@ -124,6 +125,7 @@ curl -X POST localhost:8000/ask -H 'content-type: application/json' \
 Endpoints:
 
 - `GET /` - browser interface
+- `GET /playground` - evaluation playground (A/B config comparison)
 - `GET /health` - service and index status
 - `POST /ingest` - index `.md`, `.txt`, and `.pdf` files from server-side paths
 - `POST /ingest-text` - index browser-supplied text documents without saving uploads
@@ -133,6 +135,9 @@ Endpoints:
 - `POST /evaluate` - run a labelled QA set, or generate one from the indexed corpus
 - `POST /sweep` - config sweep (chunk size, overlap, k) with a ranked leaderboard
 - `POST /store/save`, `POST /store/load` - persist and reload the index; loading refuses mismatched build settings
+- `GET /api/configs` - playground knobs, defaults, metric list, and which retrievers/embedders/rerankers are available
+- `POST /api/eval/run` - run the bundled eval set under one config; metrics plus per-question evidence (cached per config)
+- `POST /api/compare` - run configs `a` and `b`; both results, metric deltas, and per-question fixed/broke/both-right/both-wrong
 
 ## Security notes
 
@@ -161,6 +166,34 @@ recall@5=1.00 faithfulness=1.00 abstention-rate=0.27 false-answer-rate=0.00
 ```
 
 The browser app exposes the same harness: **Generate questions & evaluate** builds a QA set from your uploaded corpus and reports hit@k, MRR, nDCG@k, faithfulness, and abstention rate; **Run config sweep** ranks chunking configurations so you can say "these docs retrieve best at 600 characters with 15% overlap" and mean it.
+
+## Playground
+
+Open **http://127.0.0.1:8000/playground** (also linked from the main page) to compare two retrieval configurations on the bundled evaluation set (`sample_data/` + `eval/qa_pairs.jsonl`).
+
+![The playground comparing dense-only retrieval without a reranker against the default hybrid + rerank stack](docs/rag-qa-engine-playground.png)
+
+Each side (A and B) configures:
+
+| Knob | Values | Notes |
+| --- | --- | --- |
+| retriever | `hybrid`, `bm25`, `dense` | `hybrid` fuses both lists with RRF |
+| embedder | `hashing`, `sentence-transformers` | used by `dense`/`hybrid` only |
+| rrf_k | 1-1000 (default 60) | RRF constant, `hybrid` only |
+| top_k | 1-10 | passages returned and scored |
+| rerank / reranker | on/off; `lexical`, `cross-encoder` | with rerank off, the fused order is final |
+| chunk_size / overlap | 200-2000 / 0-500 characters | overlap at most half the chunk size |
+| abstain below | 0-1 | the abstention floor on the top passage score |
+
+**Run comparison** indexes the sample corpus under each config, runs the same `evaluate()` harness as `scripts/run_eval.py`, and shows:
+
+- a metric table (hit@k, recall@1/3/5, MRR, nDCG@k, faithfulness, abstention accuracy, false-answer rate, abstention rate, mean and p95 latency) with B − A deltas. Each delta has an arrow, a +/− sign, and a "better"/"worse" label as well as a colour. Latency moves under 0.5 ms count as noise.
+- a per-question table you can filter to **fixed**, **broke**, **both wrong**, or **both right**. A question counts as correct when its expected source is in the top k *and* the system answered, or, for no-answer questions, when it abstained.
+- expandable rows that show A and B side by side: the answer with its sentence citations (unsupported sentences shaded) or the abstention, plus every retrieved chunk with its keyword and dense ranks.
+
+Results are cached in memory per config hash for the life of the server process. Knobs that cannot change a result (the embedder under `bm25`, the reranker with rerank off) are left out of the hash.
+
+**Offline behaviour.** `bm25`, and `dense`/`hybrid` with the default `hashing` embedder, always run offline. Keep in mind that the hashing embedder is a lexical bag-of-words proxy, not a semantic model, so on the offline stack "dense vs bm25" compares two lexical scorers. `sentence-transformers` and `cross-encoder` need the optional `neural` extra, and their models must already be cached or downloadable. If they are missing, the playground lists them as unavailable, disables them in the UI, and returns a 422 with the reason. A model that fails to load at run time is reported the same way from then on. Answers always come from the offline extractive generator, even with `OPENAI_API_KEY` set, so the comparison isolates retrieval and nothing leaves the machine.
 
 ## Architecture
 
@@ -198,6 +231,7 @@ The browser app exposes the same harness: **Generate questions & evaluate** buil
 src/rag_qa/
   api.py             API endpoints and browser app entry point
   static/index.html  answer screen: sentence citations, bands, trace, eval panel
+  static/playground.html  A/B retrieval-config comparison page
   chunking.py        structure-aware Markdown chunking with stable offsets
   bm25.py            Okapi BM25 keyword index
   retrieval.py       hybrid fusion (RRF) and the per-stage trace
@@ -209,10 +243,11 @@ src/rag_qa/
   pdf.py             PDF text extraction with page anchors
   pipeline.py        the end-to-end pipeline
   evaluate.py        metrics, corpus QA generation, config sweeps
+  playground.py      config validation, availability, result cache, A/B diff
 scripts/             run_eval.py, run_sweep.py, generate_eval.py
 sample_data/         bundled demo documents
 eval/qa_pairs.jsonl  labelled questions plus a no-answer subset
-tests/               70 automated tests
+tests/               99 automated tests
 ```
 
 ## Testing
@@ -242,7 +277,7 @@ mypy src/rag_qa/
 
 The eval numbers above are only guaranteed reproducible against the exact dependency versions pinned in `requirements-lock.txt` (`pip install -r requirements-lock.txt -e .`); numpy and pypdf version changes can shift them slightly.
 
-The 70 tests are built for a retrieval system, not a demo:
+The 99 tests are built for a retrieval system, not a demo:
 
 - **eval-as-regression** - the fixture corpus must stay above hit@k / MRR / faithfulness floors and below a false-answer ceiling, so a chunker change that quietly hurts retrieval fails CI
 - **golden chunk boundaries** - block kinds, breadcrumbs, atomic tables and code blocks on a fixture document
