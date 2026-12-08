@@ -78,6 +78,7 @@
     .metric b { display:block; font-size:1.25rem; }
     .metric span { color:var(--muted); font-size:.72rem; letter-spacing:.05em; text-transform:uppercase; }
     .eval-actions { display:flex; flex-wrap:wrap; gap:10px; }
+    .status a,footer a { color:var(--green); font-weight:700; }
     footer { margin-top:20px; text-align:center; color:#899089; font-size:.78rem; }
     @media (max-width:640px) { .shell{padding-top:46px}.step{padding:22px}.ask-row{flex-direction:column}button{width:100%}.source-top{flex-wrap:wrap} }
   </style>
@@ -134,6 +135,7 @@
           <button class="ghost" id="sweepButton" type="button">Run config sweep</button>
         </div>
         <p id="evalStatus" class="status" aria-live="polite">Measure retrieval quality on your own documents, not a benchmark.</p>
+        <p class="status">Want to compare retrieval configs side by side? Open the <a href="/playground">evaluation playground</a>.</p>
         <div id="evalResult" hidden>
           <div class="metrics" id="metrics"></div>
           <details class="trace" id="sweepBox" hidden>
@@ -146,7 +148,7 @@
         </div>
       </div>
     </section>
-    <footer>Runs offline by default · Abstains instead of guessing · No API key needed</footer>
+    <footer>Runs offline by default · Abstains instead of guessing · No API key needed · <a href="/playground">Playground</a></footer>
   </main>
 
   <script>

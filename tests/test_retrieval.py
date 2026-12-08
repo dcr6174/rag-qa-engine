@@ -56,3 +56,24 @@ def test_empty_store_returns_nothing():
     retriever = HybridRetriever(VectorStore(), LexicalReranker())
     top, all_candidates = retriever.retrieve("q", np.zeros(384, dtype=np.float32))
     assert top == [] and all_candidates == []
+
+
+def test_single_list_modes_skip_the_other_ranker():
+    texts = ["alpha beta gamma", "delta epsilon zeta"]
+    retriever, embedder = _build(texts)
+    qv = embedder.embed(["alpha"])[0]
+    retriever.mode = "bm25"
+    top, _ = retriever.retrieve("alpha", qv, k=1)
+    assert top[0].dense_rank is None and top[0].bm25_rank == 1
+    retriever.mode = "dense"
+    top, _ = retriever.retrieve("alpha", qv, k=1)
+    assert top[0].bm25_rank is None and top[0].dense_rank == 1
+
+
+def test_unknown_mode_and_bad_rrf_k_rejected():
+    import pytest
+
+    with pytest.raises(ValueError):
+        HybridRetriever(VectorStore(), mode="splade")
+    with pytest.raises(ValueError):
+        HybridRetriever(VectorStore(), rrf_k=0)
