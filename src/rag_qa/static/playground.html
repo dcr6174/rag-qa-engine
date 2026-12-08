@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare two retrieval configurations on the bundled evaluation set.">
+  <title>Playground - Grounded</title>
+  <style>
+    :root { color-scheme: light; --ink:#17211b; --muted:#667069; --line:#dfe5df; --paper:#fbfcf9; --card:#fff; --green:#276749; --green-soft:#eaf4ed; --red:#a13f39; --red-soft:#f8e9e7; --amber:#9a6a1a; --amber-soft:#faf3e3; --grey-soft:#f0f1ef; --a:#3b5b8c; --a-soft:#e8eef7; --b:#7a4a8c; --b-soft:#f2eaf5; --shadow:0 18px 50px rgba(34,55,42,.08); }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(circle at 15% 0%,#edf5eb 0,transparent 32rem),var(--paper); color:var(--ink); font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    button,input,select { font:inherit; }
+    .shell { width:min(1200px,calc(100% - 32px)); margin:0 auto; padding:40px 0 72px; }
+    nav { display:flex; justify-content:space-between; align-items:center; margin-bottom:22px; font-size:.85rem; }
+    nav a { color:var(--green); font-weight:700; text-decoration:none; }
+    nav a:hover { text-decoration:underline; }
+    .eyebrow { display:flex; align-items:center; gap:9px; margin:0 0 10px; color:var(--green); font-size:.76rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
+    .spark { width:9px; height:9px; border-radius:50%; background:#47a36b; box-shadow:0 0 0 5px rgba(71,163,107,.12); }
+    h1 { margin:0; font-family:Georgia,"Times New Roman",serif; font-size:clamp(2.2rem,5vw,3.4rem); font-weight:500; line-height:1; letter-spacing:-.04em; }
+    .intro { max-width:760px; margin:14px 0 24px; color:var(--muted); }
+    .panel { background:rgba(255,255,255,.9); border:1px solid rgba(218,226,219,.9); border-radius:20px; box-shadow:var(--shadow); padding:22px; margin-bottom:18px; }
+    .configs { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+    .config { border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:#fcfdfb; }
+    .config h2 { display:flex; align-items:center; gap:10px; margin:0 0 12px; font-size:.95rem; }
+    .tag { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:8px; font-size:.8rem; font-weight:800; }
+    .tag.a { background:var(--a-soft); color:var(--a); } .tag.b { background:var(--b-soft); color:var(--b); }
+    .fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 12px; }
+    .field { display:flex; flex-direction:column; gap:4px; font-size:.74rem; color:var(--muted); font-weight:650; letter-spacing:.03em; text-transform:uppercase; }
+    .field > span { white-space:nowrap; }
+    .field select,.field input[type=number] { width:100%; min-width:0; padding:8px 10px; border:1px solid #cfd8d0; border-radius:10px; background:#fff; color:var(--ink); font-size:.88rem; text-transform:none; letter-spacing:0; font-weight:500; }
+    .field.check { flex-direction:row; align-items:center; gap:8px; padding-top:20px; }
+    .field.check input { width:18px; height:18px; accent-color:var(--green); }
+    .field.changed select,.field.changed input[type=number] { border-color:var(--b); box-shadow:0 0 0 3px var(--b-soft); }
+    .field.changed > span::after { content:" • changed"; color:var(--b); }
+    .avail { margin:12px 0 0; font-size:.78rem; color:var(--muted); }
+    .avail b { color:var(--amber); }
+    .actions { display:flex; align-items:center; gap:14px; margin-top:16px; flex-wrap:wrap; }
+    button.primary { padding:12px 26px; border:0; border-radius:12px; background:var(--ink); color:#fff; font-weight:700; cursor:pointer; }
+    button.primary:hover { background:#2b3d31; } button.primary:disabled { opacity:.5; cursor:not-allowed; }
+    button.link { border:0; background:none; color:var(--green); font-weight:650; cursor:pointer; padding:4px; }
+    .status { color:var(--muted); font-size:.86rem; } .status.error { color:var(--red); }
+    #results[hidden] { display:none; }
+    .grid2 { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:18px; align-items:start; }
+    h3 { margin:0 0 4px; font-size:.82rem; letter-spacing:.1em; text-transform:uppercase; }
+    .sub { margin:0 0 12px; color:var(--muted); font-size:.82rem; }
+    table { width:100%; border-collapse:collapse; font-size:.86rem; }
+    th,td { padding:8px 10px; text-align:left; border-top:1px solid var(--line); vertical-align:top; }
+    th { color:var(--muted); font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; border-top:0; }
+    td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .delta { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:99px; font-weight:700; font-size:.8rem; white-space:nowrap; }
+    .delta.better { background:var(--green-soft); color:var(--green); }
+    .delta.worse { background:var(--red-soft); color:var(--red); }
+    .delta.same,.delta.neutral { background:var(--grey-soft); color:var(--muted); }
+    .delta small { font-weight:600; font-size:.7rem; opacity:.85; }
+    .counts { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 12px; }
+    .filter { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border:1px solid var(--line); border-radius:99px; background:#fff; color:var(--ink); font-size:.8rem; font-weight:650; cursor:pointer; }
+    .filter[aria-pressed=true] { border-color:var(--ink); background:var(--ink); color:#fff; }
+    .filter b { font-variant-numeric:tabular-nums; }
+    .status-pill { display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:99px; font-size:.75rem; font-weight:750; white-space:nowrap; }
+    .s-fixed { background:var(--green-soft); color:var(--green); }
+    .s-broke { background:var(--red-soft); color:var(--red); }
+    .s-both_wrong { background:var(--amber-soft); color:var(--amber); }
+    .s-both_right,.s-missing { background:var(--grey-soft); color:var(--muted); }
+    tr.qrow { cursor:pointer; } tr.qrow:hover td { background:#f6f9f5; }
+    .expander { border:0; background:none; padding:0 6px 0 0; cursor:pointer; color:var(--muted); font-size:.8rem; }
+    .qtype { color:var(--muted); font-size:.74rem; }
+    .verdict { white-space:nowrap; font-size:.8rem; }
+    .verdict.ok { color:var(--green); } .verdict.bad { color:var(--red); }
+    tr.detail td { background:#fafcf9; padding:14px; }
+    .compare { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+    .side { border:1px solid var(--line); border-radius:12px; background:#fff; padding:12px 14px; min-width:0; }
+    .side h4 { display:flex; align-items:center; gap:8px; margin:0 0 8px; font-size:.82rem; }
+    .answer { margin:0 0 10px; font-family:Georgia,"Times New Roman",serif; font-size:.98rem; line-height:1.6; }
+    .sentence.unsupported { background:var(--amber-soft); box-shadow:inset 0 -2px 0 #e2b45c; }
+    .cite-ref { font:700 .64rem/1 Inter,sans-serif; color:var(--green); vertical-align:super; padding-left:2px; }
+    .abstain { padding:10px 12px; border:1px solid #ecdcb8; border-radius:10px; background:var(--amber-soft); color:var(--amber); font-size:.84rem; margin-bottom:10px; }
+    .chunk { border-top:1px solid var(--line); padding:8px 0; font-size:.8rem; }
+    .chunk-top { display:flex; align-items:center; gap:8px; margin-bottom:3px; }
+    .rank { display:inline-grid; place-items:center; min-width:22px; height:22px; border-radius:7px; background:var(--green-soft); color:var(--green); font-size:.7rem; font-weight:800; }
+    .src { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .expected { color:var(--green); font-size:.7rem; font-weight:750; }
+    .band { margin-left:auto; padding:2px 8px; border-radius:99px; font-size:.68rem; font-weight:750; }
+    .band.high { background:var(--green-soft); color:var(--green); } .band.medium { background:var(--amber-soft); color:var(--amber); } .band.low { background:var(--grey-soft); color:var(--muted); }
+    .ranks { color:var(--muted); font-size:.7rem; }
+    .chunk p { margin:0; color:#556058; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+    .diffnote { margin:0 0 12px; font-size:.82rem; color:var(--muted); }
+    .diffnote code { background:var(--b-soft); color:var(--b); padding:1px 6px; border-radius:6px; font-size:.78rem; }
+    footer { margin-top:18px; text-align:center; color:#899089; font-size:.76rem; }
+    @media (max-width:900px) { .configs,.grid2,.compare { grid-template-columns:minmax(0,1fr); } .fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <nav><a href="/">&larr; Back to Q&amp;A</a><a href="/docs">API docs</a></nav>
+    <p class="eyebrow"><span class="spark"></span>Evaluation playground</p>
+    <h1>Compare retrieval configs, question by question.</h1>
+    <p class="intro" id="intro">Pick two configurations, run the bundled evaluation set through both, and see which metrics moved and exactly which questions configuration B fixed or broke. Runs locally on the sample corpus, never on your uploaded documents.</p>
+
+    <section class="panel" aria-label="Configurations">
+      <div class="configs">
+        <div class="config" id="cfgA"><h2><span class="tag a">A</span>Baseline</h2><div class="fields"></div></div>
+        <div class="config" id="cfgB"><h2><span class="tag b">B</span>Candidate</h2><div class="fields"></div></div>
+      </div>
+      <p class="avail" id="avail"></p>
+      <div class="actions">
+        <button class="primary" id="run" type="button">Run comparison</button>
+        <button class="link" id="swap" type="button">Swap A ⇄ B</button>
+        <button class="link" id="reset" type="button">Reset to defaults</button>
+        <span class="status" id="status" aria-live="polite">Loading configuration options…</span>
+      </div>
+    </section>
+
+    <section id="results" hidden>
+      <div class="grid2">
+        <div class="panel">
+          <h3>Metrics</h3>
+          <p class="sub">Δ is B − A. ▲/▼ show direction; the label says whether that is better or worse for this metric.</p>
+          <p class="diffnote" id="diffnote"></p>
+          <table aria-label="Metric comparison">
+            <thead><tr><th>Metric</th><th class="num">A</th><th class="num">B</th><th class="num">Δ (B − A)</th></tr></thead>
+            <tbody id="metricRows"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h3>Per question</h3>
+          <p class="sub">Correct = expected source in the top k <em>and</em> answered; for no-answer questions, correct = abstained. Click a row to compare evidence.</p>
+          <div class="counts" id="filters" role="group" aria-label="Filter questions"></div>
+          <table aria-label="Per-question comparison">
+            <thead><tr><th>Question</th><th>Change</th><th>A</th><th>B</th></tr></thead>
+            <tbody id="questionRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <footer>Offline by default · results cached per configuration for this server session</footer>
+  </main>
+
+  <script>
+    const $=s=>document.querySelector(s);
+    const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+    let META=null,LAST=null,FILTER='all';
+    const OPEN=new Set();
+    const LABELS={retriever:'Retriever',embedder:'Embedder',rrf_k:'RRF k',top_k:'Top k',rerank:'Rerank',reranker:'Reranker',chunk_size:'Chunk size',overlap:'Overlap',abstention_threshold:'Abstain below'};
+    const STATUS={fixed:['✔','Fixed by B'],broke:['✖','Broken by B'],both_wrong:['●','Both wrong'],both_right:['○','Both right'],missing:['?','Missing']};
+    const FILTERS=[['all','All'],['fixed','Fixed'],['broke','Broke'],['both_wrong','Both wrong'],['both_right','Both right']];
+
+    async function api(path,options){const r=await fetch(path,options);const d=await r.json();if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:JSON.stringify(d.detail));return d}
+    const status=(t,err=false)=>{$('#status').textContent=t;$('#status').classList.toggle('error',err)};
+
+    function buildFields(root,initial){
+      const box=root.querySelector('.fields');box.innerHTML='';
+      const av=META.availability;
+      const sel=(name,options,availGroup)=>{
+        const f=el('label','field');f.dataset.name=name;f.append(el('span',null,LABELS[name]));
+        const s=el('select');s.name=name;
+        options.forEach(o=>{const opt=el('option',null,o);opt.value=o;
+          const info=availGroup&&av[availGroup][o];
+          if(info&&!info.available){opt.disabled=true;opt.textContent=`${o} (unavailable)`}
+          s.append(opt)});
+        s.value=initial[name];f.append(s);box.append(f);
+      };
+      const num=(name,step)=>{const k=META.knobs[name];const f=el('label','field');f.dataset.name=name;f.append(el('span',null,LABELS[name]));
+        const i=el('input');i.type='number';i.name=name;i.min=k.min;i.max=k.max;i.step=step||1;i.value=initial[name];f.append(i);box.append(f)};
+      sel('retriever',META.knobs.retriever.options,'retrievers');
+      sel('embedder',META.knobs.embedder.options,'embedders');
+      num('rrf_k');num('top_k');
+      const c=el('label','field check');c.dataset.name='rerank';const cb=el('input');cb.type='checkbox';cb.name='rerank';cb.checked=initial.rerank;c.append(cb,el('span',null,LABELS.rerank));box.append(c);
+      sel('reranker',META.knobs.reranker.options,'rerankers');
+      num('chunk_size',50);num('overlap',10);num('abstention_threshold',0.05);
+      box.addEventListener('input',()=>{syncEnabled(root);markChanged()});
+      syncEnabled(root);
+    }
+    function syncEnabled(root){
+      const v=readConfig(root);
+      root.querySelector('[name=embedder]').disabled=v.retriever==='bm25';
+      root.querySelector('[name=rrf_k]').disabled=v.retriever!=='hybrid';
+      root.querySelector('[name=reranker]').disabled=!v.rerank;
+    }
+    function readConfig(root){
+      const v={};root.querySelectorAll('[name]').forEach(i=>{
+        if(i.type==='checkbox')v[i.name]=i.checked;else if(i.type==='number')v[i.name]=Number(i.value);else v[i.name]=i.value});
+      return v;
+    }
+    function changedKeys(){const a=readConfig($('#cfgA')),b=readConfig($('#cfgB'));return Object.keys(a).filter(k=>a[k]!==b[k])}
+    function markChanged(){const ch=new Set(changedKeys());$('#cfgB').querySelectorAll('.field').forEach(f=>f.classList.toggle('changed',ch.has(f.dataset.name)))}
+
+    function describeAvailability(){
+      const out=[];const av=META.availability;
+      for(const group of ['retrievers','embedders','rerankers'])for(const [name,info] of Object.entries(av[group]))
+        if(!info.available)out.push(`${name}: ${info.reason}`);
+      const p=$('#avail');p.innerHTML='';
+      if(out.length){p.append(el('b',null,'Unavailable here: '),document.createTextNode(out.join(' · ')+'. Everything else runs offline.'))}
+      else p.textContent='All retrievers, embedders, and rerankers are available.';
+    }
+
+    async function init(){
+      try{
+        META=await api('/api/configs');
+        const es=META.eval_set;
+        $('#intro').textContent=`Pick two configurations, run the bundled evaluation set (${es.questions} questions: ${es.answerable} answerable, ${es.unanswerable} with no answer in the corpus, over ${es.documents.length} documents) through both, and see which metrics moved and exactly which questions configuration B fixed or broke. Runs locally on the sample corpus, never on your uploaded documents.`;
+        reset();describeAvailability();status('Ready. The defaults compare dense-only retrieval without a reranker against the full hybrid + rerank stack.');
+      }catch(e){status(e.message,true)}
+    }
+    function reset(){
+      buildFields($('#cfgA'),{...META.defaults,retriever:'dense',rerank:false});
+      buildFields($('#cfgB'),{...META.defaults});markChanged();
+    }
+
+    const fmt=(v,kind)=>v==null?'–':kind==='ms'?`${v.toFixed(2)} ms`:v.toFixed(3);
+    function deltaCell(d,m){
+      const td=el('td','num');
+      if(d==null){td.textContent='–';return td}
+      const eps=m.kind==='ms'?0.5:0.0005; // sub-0.5 ms latency moves are timer noise
+      let cls='same',arrow='■',word='no change';
+      if(Math.abs(d)>eps){
+        arrow=d>0?'▲':'▼';
+        if(m.higher_is_better==null){cls='neutral';word=d>0?'higher':'lower'}
+        else{const good=(d>0)===m.higher_is_better;cls=good?'better':'worse';word=good?'better':'worse'}
+      }
+      const sign=d>0?'+':d<0?'−':'±';
+      const mag=m.kind==='ms'?`${Math.abs(d).toFixed(2)} ms`:Math.abs(d).toFixed(3);
+      const pill=el('span',`delta ${cls}`);pill.append(el('span',null,arrow),el('span',null,`${sign}${mag}`),el('small',null,word));
+      pill.setAttribute('aria-label',`${sign==='−'?'minus':sign==='+'?'plus':''} ${mag}, ${word}`);
+      td.append(pill);return td;
+    }
+    function renderMetrics(data){
+      const rows=$('#metricRows');rows.innerHTML='';
+      META.metrics.forEach(m=>{
+        const tr=el('tr');tr.append(el('td',null,m.label));
+        tr.append(el('td','num',fmt(data.a.metrics[m.key],m.kind)),el('td','num',fmt(data.b.metrics[m.key],m.kind)));
+        tr.append(deltaCell(data.metric_deltas[m.key],m));rows.append(tr)});
+      const ch=changedKeys();const note=$('#diffnote');note.innerHTML='';
+      if(ch.length){note.append(document.createTextNode('B differs from A in '));ch.forEach((k,i)=>{if(i)note.append(document.createTextNode(', '));note.append(el('code',null,`${LABELS[k]}: ${data.a.config[k]} → ${data.b.config[k]}`))})}
+      else note.textContent='A and B are identical - metric differences are latency noise only.';
+      note.append(document.createTextNode(` · A ${data.a.cached?'cached':`${data.a.elapsed_ms} ms`}, B ${data.b.cached?'cached':`${data.b.elapsed_ms} ms`}`));
+    }
+    function renderFilters(counts){
+      const box=$('#filters');box.innerHTML='';
+      const total=Object.values(counts).reduce((a,b)=>a+b,0);
+      FILTERS.forEach(([key,label])=>{
+        const b=el('button','filter');b.type='button';b.setAttribute('aria-pressed',String(FILTER===key));
+        if(key!=='all')b.append(el('span',null,STATUS[key][0]));
+        b.append(el('span',null,label),el('b',null,String(key==='all'?total:counts[key]||0)));
+        b.addEventListener('click',()=>{FILTER=key;renderFilters(counts);renderQuestions(LAST)});box.append(b)});
+    }
+    function verdict(q,correct){
+      if(!q)return el('span','verdict','–');
+      let text;
+      if(q.unanswerable)text=q.abstained?'abstained':'answered anyway';
+      else if(q.abstained)text=q.hit?`rank ${q.rank}, abstained`:'miss, abstained';
+      else text=q.hit?`rank ${q.rank}`:'miss';
+      return el('span',`verdict ${correct?'ok':'bad'}`,`${correct?'✔':'✖'} ${text}`);
+    }
+    function renderQuestions(data){
+      const body=$('#questionRows');body.innerHTML='';
+      const byA=Object.fromEntries(data.a.questions.map(q=>[q.question,q])),byB=Object.fromEntries(data.b.questions.map(q=>[q.question,q]));
+      const rows=data.diff.questions.filter(r=>FILTER==='all'||r.status===FILTER);
+      if(!rows.length){const tr=el('tr');const td=el('td',null,'No questions in this category.');td.colSpan=4;td.style.color='var(--muted)';tr.append(td);body.append(tr);return}
+      rows.forEach(r=>{
+        const qa=byA[r.question],qb=byB[r.question],open=OPEN.has(r.question);
+        const tr=el('tr','qrow');
+        const td=el('td');const btn=el('button','expander',open?'▾':'▸');btn.type='button';btn.setAttribute('aria-expanded',String(open));btn.setAttribute('aria-label','Show evidence');
+        td.append(btn,document.createTextNode(r.question));td.append(el('div','qtype',r.unanswerable?'no answer in corpus':`expected: ${(qa||qb).expected_sources.join(', ')}`));
+        const st=el('td');const [icon,label]=STATUS[r.status];const pill=el('span',`status-pill s-${r.status}`);pill.append(el('span',null,icon),el('span',null,label));st.append(pill);
+        const ta=el('td');ta.append(verdict(qa,r.a_correct));const tb=el('td');tb.append(verdict(qb,r.b_correct));
+        tr.append(td,st,ta,tb);
+        tr.addEventListener('click',()=>{open?OPEN.delete(r.question):OPEN.add(r.question);renderQuestions(LAST)});
+        body.append(tr);
+        if(open){const dtr=el('tr','detail');const dtd=el('td');dtd.colSpan=4;const grid=el('div','compare');grid.append(side('A',qa),side('B',qb));dtd.append(grid);dtr.append(dtd);body.append(dtr)}
+      });
+    }
+    function side(which,q){
+      const box=el('div','side');const h=el('h4');h.append(el('span',`tag ${which.toLowerCase()}`,which),el('span',null,which==='A'?'Baseline':'Candidate'));box.append(h);
+      if(!q){box.append(el('p',null,'Not evaluated.'));return box}
+      if(q.abstained)box.append(el('div','abstain',q.unanswerable?'Abstained - correct, the corpus has no answer.':'Abstained: best passage below the relevance floor.'));
+      else{
+        const p=el('p','answer');
+        (q.citations||[]).forEach(c=>{const s=el('span','sentence'+(c.entailed?'':' unsupported'),c.sentence);s.title=c.entailed?`Supported by ${c.source}`:'Not supported by its cited span';
+          const ref=el('sup','cite-ref',String(c.final_rank));s.append(ref);p.append(s,document.createTextNode(' '))});
+        if(!(q.citations||[]).length)p.textContent=q.answer||'(empty answer)';
+        box.append(p);
+      }
+      const expected=new Set(q.expected_sources||[]);
+      (q.sources||[]).forEach(s=>{
+        const c=el('div','chunk');const top=el('div','chunk-top');
+        top.append(el('span','rank',`#${s.rank}`),el('span','src',`${s.source} · chunk ${s.chunk_index}`));
+        if(expected.has(s.source))top.append(el('span','expected','✔ expected'));
+        top.append(el('span',`band ${s.band}`,s.band));c.append(top);
+        c.append(el('div','ranks',`keyword rank ${s.bm25_rank??'–'} · dense rank ${s.dense_rank??'–'}${s.breadcrumb?' · '+s.breadcrumb:''}`));
+        c.append(el('p',null,s.text));box.append(c)});
+      return box;
+    }
+
+    $('#run').addEventListener('click',async()=>{
+      const a=readConfig($('#cfgA')),b=readConfig($('#cfgB'));
+      $('#run').disabled=true;status('Indexing the sample corpus and running the eval set under both configs…');
+      try{
+        LAST=await api('/api/compare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,b})});
+        OPEN.clear();FILTER='all';
+        const c=LAST.diff.counts;
+        renderMetrics(LAST);renderFilters(c);renderQuestions(LAST);$('#results').hidden=false;
+        status(`Done. B fixed ${c.fixed} and broke ${c.broke} of ${LAST.a.question_count} questions.`);
+      }catch(e){status(e.message,true)}finally{$('#run').disabled=false}
+    });
+    $('#swap').addEventListener('click',()=>{const a=readConfig($('#cfgA')),b=readConfig($('#cfgB'));buildFields($('#cfgA'),b);buildFields($('#cfgB'),a);markChanged()});
+    $('#reset').addEventListener('click',()=>{reset()});
+    init();
+  </script>
+</body>
+</html>

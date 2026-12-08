@@ -25,7 +25,7 @@ from .citations import ABSTENTION_THRESHOLD, Citation, link_citations, should_ab
 from .embeddings import get_embedder
 from .generate import Generator, default_generator, rewrite_query
 from .rerank import get_reranker
-from .retrieval import HybridRetriever, RetrievalResult
+from .retrieval import RRF_K, HybridRetriever, RetrievalResult
 from .store import VectorStore
 
 CHUNKER_VERSION = "markdown-v2"
@@ -58,6 +58,9 @@ class RAGPipeline:
         overlap: int = 100,
         top_k: int = 4,
         abstention_threshold: float = ABSTENTION_THRESHOLD,
+        retriever_mode: str = "hybrid",
+        rrf_k: int = RRF_K,
+        rerank: bool = True,
     ) -> None:
         self.embedder = get_embedder(embedder_kind or os.environ.get("RAG_EMBEDDER", "hashing"))
         self.generator = generator or default_generator()
@@ -67,8 +70,16 @@ class RAGPipeline:
         self.top_k = top_k
         self.abstention_threshold = abstention_threshold
         self.store = VectorStore()
-        self.retriever = HybridRetriever(self.store, self.reranker)
+        self.retriever_mode = retriever_mode
+        self.rrf_k = rrf_k
+        self.rerank = rerank
+        self.retriever = self._make_retriever()
         self.documents: dict[str, str] = {}  # source -> original text (offset validation)
+
+    def _make_retriever(self) -> HybridRetriever:
+        return HybridRetriever(
+            self.store, self.reranker, mode=self.retriever_mode, rrf_k=self.rrf_k, rerank=self.rerank
+        )
 
     # ---- ingestion -----------------------------------------------------
 
@@ -219,5 +230,5 @@ class RAGPipeline:
     def load_store(self, directory: str | Path) -> None:
         """Load a persisted store; refuses one built with different settings."""
         self.store = VectorStore.load(directory, expected_meta=self.store_meta())
-        self.retriever = HybridRetriever(self.store, self.reranker)
+        self.retriever = self._make_retriever()
         self.retriever.sync_bm25()

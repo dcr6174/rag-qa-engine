@@ -21,6 +21,11 @@ from .store import VectorStore
 
 RRF_K = 60  # standard RRF constant
 
+# Which ranked lists feed fusion. "hybrid" (the default) fuses both; the
+# single-list modes exist so the eval playground can measure what each half
+# contributes on its own.
+RETRIEVER_MODES = ("hybrid", "bm25", "dense")
+
 
 @dataclass
 class RetrievalResult:
@@ -54,10 +59,24 @@ class RetrievalResult:
 class HybridRetriever:
     """BM25 + dense retrieval over one record set, fused and reranked."""
 
-    def __init__(self, store: VectorStore, reranker=None) -> None:
+    def __init__(
+        self,
+        store: VectorStore,
+        reranker=None,
+        mode: str = "hybrid",
+        rrf_k: int = RRF_K,
+        rerank: bool = True,
+    ) -> None:
+        if mode not in RETRIEVER_MODES:
+            raise ValueError(f"unknown retriever mode: {mode!r} (expected one of {RETRIEVER_MODES})")
+        if rrf_k < 1:
+            raise ValueError("rrf_k must be >= 1")
         self.store = store
         self.bm25 = BM25Index()
         self.reranker = reranker
+        self.mode = mode
+        self.rrf_k = rrf_k
+        self.rerank = rerank
 
     def sync_bm25(self) -> None:
         """Rebuild the BM25 index from the store's current records."""
@@ -70,16 +89,22 @@ class HybridRetriever:
         query_vector,
         k: int = 4,
         candidates: int = 50,
-        rerank: bool = True,
+        rerank: bool | None = None,
     ) -> tuple[list[RetrievalResult], list[RetrievalResult]]:
-        """Return ``(top_k_results, all_scored_candidates)`` with stage traces."""
+        """Return ``(top_k_results, all_scored_candidates)`` with stage traces.
+
+        ``rerank=None`` uses the retriever's configured default.
+        """
+        if rerank is None:
+            rerank = self.rerank
         n = len(self.store)
         if n == 0:
             return [], []
         candidate_cap = max(k, min(candidates, n))
+        rrf_k = self.rrf_k
 
-        dense_hits = self.store.search(query_vector, k=candidate_cap)
-        bm25_hits = self.bm25.search(query, k=candidate_cap)
+        dense_hits = self.store.search(query_vector, k=candidate_cap) if self.mode != "bm25" else []
+        bm25_hits = self.bm25.search(query, k=candidate_cap) if self.mode != "dense" else []
 
         dense_rank = {idx: rank + 1 for rank, (idx, _) in enumerate(dense_hits)}
         bm25_rank = {idx: rank + 1 for rank, (idx, _) in enumerate(bm25_hits)}
@@ -87,9 +112,9 @@ class HybridRetriever:
         # Reciprocal Rank Fusion over both lists.
         rrf: dict[int, float] = {}
         for idx, rank in dense_rank.items():
-            rrf[idx] = rrf.get(idx, 0.0) + 1.0 / (RRF_K + rank)
+            rrf[idx] = rrf.get(idx, 0.0) + 1.0 / (rrf_k + rank)
         for idx, rank in bm25_rank.items():
-            rrf[idx] = rrf.get(idx, 0.0) + 1.0 / (RRF_K + rank)
+            rrf[idx] = rrf.get(idx, 0.0) + 1.0 / (rrf_k + rank)
 
         fused_order = sorted(rrf, key=lambda i: -rrf[i])
         results: list[RetrievalResult] = []
@@ -122,7 +147,7 @@ class HybridRetriever:
         else:
             for result in results:
                 # No reranker: fused rank is the final order, band from RRF position.
-                result.rerank_score = result.rrf_score * RRF_K  # ~1.0 at fused rank 1
+                result.rerank_score = result.rrf_score * rrf_k  # ~1.0 at fused rank 1
                 result.band = band_for_score(min(1.0, result.rerank_score))
 
         for final_pos, result in enumerate(results):
