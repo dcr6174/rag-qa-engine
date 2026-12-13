@@ -111,3 +111,11 @@ def test_invalid_parameters():
         split_text("text", "x.md", chunk_size=0)
     with pytest.raises(ValueError):
         split_text("text", "x.md", chunk_size=100, overlap=100)
+
+
+def test_long_fences_keep_nested_examples_and_source_offsets():
+    text = "~~~~markdown\n~~~\n# Example\n~~~\n~~~~text\n~~~~~\n\n# Next"
+    blocks = parse_blocks(text)
+    assert [b.kind for b in blocks] == ["code", "heading"]
+    assert blocks[0].text == text[: text.index("\n\n")]
+    assert text[blocks[0].start : blocks[0].end] == blocks[0].text

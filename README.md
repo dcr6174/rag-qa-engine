@@ -1,12 +1,15 @@
 # rag-qa-engine
 
+Ask questions about local documents and check the source passages behind each answer. After installation, try `python scripts/run_eval.py` with the included sample files. The fixture contains 11 questions. Check the hit rate, abstentions and false answers together.
+
+For Markdown examples containing fenced code, wrap the outer example in a longer fence. The indexer keeps the nested example and its source offsets together.
+
 An evaluation-first retrieval-augmented generation (RAG) app in Python. Add Markdown, text, or PDF documents in a minimal browser interface, ask questions, and get answers where **every sentence links to the exact source span it rests on** - or an honest "not in your documents".
 
-Local RAG with citations is the most-built project on GitHub. This one's center of gravity is different: a user-facing evaluation harness, abstention instead of guessing, and a retrieval stack that shows its work at every stage.
 
 The project runs **fully offline by default**. Its deterministic hashing embedder, BM25 index, lexical reranker, and extractive answer generator need no downloads, API keys, or network connection after installation.
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-276749) ![Tests](https://img.shields.io/badge/tests-99%20passing-276749) ![License](https://img.shields.io/badge/license-MIT-276749)
+![Python](https://img.shields.io/badge/Python-3.10%2B-276749) ![License](https://img.shields.io/badge/license-MIT-276749)
 [![CI](https://github.com/dcr6174/rag-qa-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/dcr6174/rag-qa-engine/actions/workflows/ci.yml)
 
 ![The answer screen: sentence-level citations, relevance bands, and highlighted source spans](docs/rag-qa-engine-ui.png)
@@ -249,7 +252,7 @@ src/rag_qa/
 scripts/             run_eval.py, run_sweep.py, generate_eval.py
 sample_data/         bundled demo documents
 eval/qa_pairs.jsonl  labelled questions plus a no-answer subset
-tests/               99 automated tests
+tests/               retrieval, citation, API and evaluation tests
 ```
 
 ## Testing
@@ -279,7 +282,7 @@ mypy src/rag_qa/
 
 The eval numbers above are only guaranteed reproducible against the exact dependency versions pinned in `requirements-lock.txt` (`pip install -r requirements-lock.txt -e .`); numpy and pypdf version changes can shift them slightly.
 
-The 99 tests are built for a retrieval system, not a demo:
+The test suite covers retrieval and answer quality.
 
 - **eval-as-regression** - the fixture corpus must stay above hit@k / MRR / faithfulness floors and below a false-answer ceiling, so a chunker change that quietly hurts retrieval fails CI
 - **golden chunk boundaries** - block kinds, breadcrumbs, atomic tables and code blocks on a fixture document

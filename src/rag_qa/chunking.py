@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 __all__ = ["Block", "Chunk", "parse_blocks", "split_markdown", "split_text"]
 
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
-_FENCE_RE = re.compile(r"^\s*(```|~~~)")
+_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 _LIST_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 
 
@@ -101,7 +101,8 @@ def parse_blocks(text: str) -> list[Block]:
             # Close on the same fence marker that opened the block: a ```
             # block must not be closed early by an unrelated ~~~ line (or
             # vice versa), which would otherwise split the block in half.
-            close_re = re.compile(r"^\s*" + re.escape(fence_open.group(1)))
+            marker = fence_open.group(1)
+            close_re = re.compile(rf"^\s*{re.escape(marker[0])}{{{len(marker)},}}\s*$")
             j = i + 1
             while j < n and not close_re.match(lines[j]):
                 j += 1
